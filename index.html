@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alteração de prazo: peças fora do SLA</title>
+<meta name="claude:search" content="Painel de peças CARDS B2C fora do SLA, com login por usuário da empresa via Power Automate, tabela por faixa de alterações de prazo, tabela por data de vencimento e gráfico de dispersão entre volume e dias de acréscimo.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14202b;--mute:#586775;--line:#d5dce3;--red:#c8372d;--blue:#3d6a8f;--amber:#c98a12;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a22;--card:#1b2530;--ink:#e8edf2;--mute:#9aa9b7;--line:#31404f;--red:#ff7065;--blue:#74a9d4;--amber:#e8ac3c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a22;--card:#1b2530;--ink:#e8edf2;--mute:#9aa9b7;--line:#31404f;--red:#ff7065;--blue:#74a9d4;--amber:#e8ac3c;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:24px 16px}
+h1,h2,.k b{font-family:'Barlow Condensed',Barlow,sans-serif}
+h1{font-size:34px;margin:0}h2{font-size:23px;margin:32px 0 8px}p{margin:4px 0;color:var(--mute)}
+.k{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:16px;border-top:4px solid var(--red);padding-top:12px}
+.k b{display:block;font-size:38px;line-height:1}.k span{color:var(--mute)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+th{position:sticky;top:0;background:var(--card);color:var(--mute);font-weight:600}th:first-child{z-index:2}
+.dia{max-height:440px}tfoot td{font-weight:600}
+.bar{display:inline-block;height:9px;background:var(--blue);border-radius:2px;margin-right:8px}
+svg{display:block;width:100%;min-width:700px}svg text{fill:var(--mute);font-size:12px}
+circle{cursor:pointer;fill-opacity:.8}circle:focus{stroke:var(--ink);stroke-width:3;outline:0}
+#info{min-height:24px;color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;padding:16px}
+#lf{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:6px;padding:24px;width:100%;max-width:380px}
+#lf h1{font-size:28px}
+#lf label{display:block;margin:16px 0 4px;font-weight:600}
+#lf input{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px}
+#lf button{width:100%;margin-top:16px;padding:10px;font:600 16px Barlow,sans-serif;color:#fff;background:var(--red);border:0;border-radius:4px;cursor:pointer}
+#lf button:disabled{opacity:.6;cursor:wait}
+#msg{min-height:22px;color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+
+<section id="login">
+<form id="lf" autocomplete="off">
+<h1>Alteração de prazo</h1>
+<p>Entre com seu usuário da empresa.</p>
+<label for="usr">Usuário</label>
+<input id="usr" name="usr" required autofocus placeholder="nome.sobrenome">
+<button id="btn" type="submit">Entrar</button>
+<p id="msg" role="alert"></p>
+</form>
+</section>
+
+<main id="app" hidden>
+<h1>Alteração de prazo: peças fora do SLA</h1>
+<p>CARDS B2C, SLA_OTD = FORA. Dados consultados em 10/12/2026.</p>
+<div class="k" id="kpi"></div>
+
+<h2>Onde agir: volume x dias de acréscimo</h2>
+<p>Cada ponto é uma data de vencimento. Linhas tracejadas marcam as médias. Vermelho é 09/12, amarelo é fim de semana ou feriado. Toque em um ponto para ver os números.</p>
+<div class="box"><svg id="g" viewBox="0 0 900 460" role="group" aria-label="Dispersão de volume por tempo médio de acréscimo"></svg></div>
+<p id="info" aria-live="polite"></p>
+
+<h2>Por faixa, vencimento em 09/12</h2>
+<div class="box"><table id="f"></table></div>
+
+<h2>Por data de vencimento</h2>
+<p>Quantidade de peças em cada faixa de datas de previsão distintas.</p>
+<div class="box dia"><table id="d"></table></div>
+<p>Dias de acréscimo é a maior data de previsão menos a menor. Antecipações de prazo também entram nessa diferença.</p>
+</main>
+
+<script>
+/* ===== CONFIGURAÇÃO DO POWER AUTOMATE =====
+   Cole a URL do gatilho "Quando uma solicitação HTTP é recebida".
+   O HTML envia:  POST { "usuario": "nome.sobrenome" }
+   O fluxo deve responder:
+     - status 200 se o usuário existe/está autorizado
+       (opcional: corpo { "linhas": ["10/11 2740 105 ...", ...] } para trazer os dados do fluxo)
+     - status 401 ou 403 se não estiver autorizado */
+const URL_FLUXO='https://defaultb61d49822acd47e681e86b2c66e20b.13.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/b299d152bc6b4bc2a1865e21ab01b5fb/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5z2scHhFAcu_y4_t8jARTGu4cZNyH5dqPuiR_oV69XQ';
+
+const RAW=`10/11 2740 105 14 24 15 30 152 3.42
+11/11 2922 64 61 18 14 85 250 4.94
+12/11 3369 37 70 41 18 8 34 2.16
+13/11 4527 43 46 20 12 6 20 1.04
+14/11 70 38 43 22 22 51 207 48.15
+15/11 17 9 6 2 14 14 31 24.57
+16/11 3748 31 59 18 13 7 77 1.30
+17/11 4323 59 59 27 14 29 121 3.52
+18/11 5239 26 68 17 16 40 105 1.64
+19/11 6284 74 148 56 22 60 66 1.52
+20/11 113 12 16 14 18 6 5 12.83
+21/11 159 36 76 35 21 50 282 36.82
+22/11 74 2 7 3 4 0 29 17.92
+23/11 4069 62 52 24 13 19 53 1.73
+24/11 4881 94 248 86 40 42 67 2.17
+25/11 5622 67 119 72 29 36 323 3.75
+26/11 7595 128 167 43 18 15 14 0.79
+27/11 8011 169 125 48 39 19 47 0.85
+28/11 752 97 168 39 11 34 30 5.44
+29/11 434 19 112 49 10 12 81 13.89
+30/11 7050 270 403 141 42 30 72 1.89
+01/12 7851 204 539 159 87 67 304 3.06
+02/12 7502 362 681 285 173 95 183 3.90
+03/12 6836 400 712 257 98 33 86 2.76
+04/12 6521 578 784 505 279 130 141 5.08
+05/12 1264 265 509 204 107 62 165 10.80
+06/12 600 73 313 196 103 76 164 17.13
+07/12 6196 764 1257 890 447 222 395 7.40
+08/12 5702 1140 2040 1073 703 360 401 9.20
+09/12 7389 2942 5049 3360 1907 1069 1602 12.82`;
+
+const $=i=>document.getElementById(i);
+const N=x=>x.toLocaleString('pt-BR'),A=x=>x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const F=['1 vez','2 vezes','3 a 4','5 a 6','7 a 8','9 a 10','Acima de 10'];
+
+/* ===== LOGIN ===== */
+$('lf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const usuario=$('usr').value.trim().toLowerCase().split('@')[0];
+  const msg=$('msg'),btn=$('btn');
+  msg.textContent='';
+  if(!usuario)return;
+  if(URL_FLUXO.startsWith('COLE_AQUI')){msg.textContent='Configure a URL do fluxo no código (URL_FLUXO).';return;}
+  btn.disabled=true;btn.textContent='Verificando...';
+  try{
+    const r=await fetch(URL_FLUXO,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({usuario})});
+    if(!r.ok){msg.textContent='Usuário não autorizado.';return;}
+    let raw=RAW;
+    try{const j=await r.json();if(Array.isArray(j.linhas)&&j.linhas.length)raw=j.linhas.join('\n');}catch(_){}
+    $('login').hidden=true;$('app').hidden=false;
+    iniciar(raw);
+  }catch(_){
+    msg.textContent='Não foi possível conectar ao fluxo. Tente novamente.';
+  }finally{
+    btn.disabled=false;btn.textContent='Entrar';
+  }
+});
+
+/* ===== PAINEL ===== */
+function iniciar(raw){
+const D=raw.split('\n').map(l=>{const [d,...n]=l.split(' '),v=n.map(Number),a=v.pop(),[dd,m]=d.split('/'),w=new Date(Date.UTC(2026,m-1,dd)).getUTCDay();return{d,v,a,t:v.reduce((s,x)=>s+x),off:w==0||w==6||d=='20/11'}});
+const T=D.reduce((s,r)=>s+r.t,0),M=T/D.length,G=D.reduce((s,r)=>s+r.a*r.t,0)/T,y9=D[D.length-1];
+$('kpi').innerHTML=[[N(y9.t),'peças fora em 09/12'],[A(y9.a)+' dias','acréscimo médio em 09/12'],[N(T),'peças fora em 30 datas'],[A(G)+' dias','acréscimo médio no período']].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+const X=v=>55+v/25000*825,Y=v=>420-v/52*400;
+let s='';
+for(let v=0;v<=50;v+=10)s+=`<line x1="55" x2="880" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="45" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+for(let v=0;v<=25000;v+=5000)s+=`<text x="${X(v)}" y="438" text-anchor="middle">${N(v)}</text>`;
+s+=`<path d="M${X(M)} 20V420M55 ${Y(G)}H880" stroke="var(--mute)" stroke-dasharray="5 5" fill="none"/><text x="880" y="30" text-anchor="end">Prioridade: muito volume e muito acréscimo</text><text x="150" y="30">Pouco volume, prazo muito esticado</text><text x="880" y="410" text-anchor="end">Muito volume, pouco acréscimo</text><text x="468" y="456" text-anchor="middle">Peças fora do SLA</text><text x="55" y="12">Dias de acréscimo</text>`;
+D.forEach((r,i)=>s+=`<circle tabindex="0" data-i="${i}" cx="${X(r.t)}" cy="${Y(r.a)}" r="${r==y9?11:7}" fill="var(${r==y9?'--red':r.off?'--amber':'--blue'})"><title>${r.d}: ${N(r.t)} peças, ${A(r.a)} dias</title></circle>`);
+['14/11','21/11','15/11','22/11','06/12','07/12','08/12','09/12'].forEach(d=>{const r=D.find(x=>x.d==d);if(r)s+=`<text x="${X(r.t)+13}" y="${Y(r.a)+4}">${d}</text>`});
+$('g').innerHTML=s;
+const show=e=>{const i=e.target.dataset.i;if(i!=null){const r=D[i];$('info').textContent=`${r.d}: ${N(r.t)} peças fora, ${A(r.a)} dias de acréscimo médio`}};
+['click','focusin','mouseover'].forEach(e=>$('g').addEventListener(e,show));
+const fa=[0,7.88,13.16,19.85,24.8,29.4,39.95],mx=Math.max(...y9.v);
+$('f').innerHTML='<tr><th>Faixa</th><th>Peças</th><th>%</th><th>Tempo médio de acréscimo<br>de prazo OTD (dias)</th></tr>'+F.map((n,i)=>`<tr><td>${n}</td><td><span class="bar" style="width:${y9.v[i]/mx*120}px"></span>${N(y9.v[i])}</td><td>${A(y9.v[i]/y9.t*100)}%</td><td>${A(fa[i])}</td></tr>`).join('')+`<tfoot><tr><td>Total</td><td>${N(y9.t)}</td><td>100%</td><td>${A(y9.a)}</td></tr></tfoot>`;
+$('d').innerHTML='<tr><th>Vencimento</th>'+F.map(n=>`<th>${n}</th>`).join('')+'<th>Total</th><th>Tempo médio de acréscimo<br>de prazo OTD (dias)</th></tr>'+[...D].reverse().map(r=>`<tr><td>${r.d}</td>${r.v.map(v=>`<td>${N(v)}</td>`).join('')}<td><b>${N(r.t)}</b></td><td style="background:color-mix(in srgb,var(--red) ${Math.round(r.a/48.15*45)}%,transparent)">${A(r.a)}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
