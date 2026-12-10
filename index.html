@@ -122,7 +122,7 @@ $('lf').addEventListener('submit',async e=>{
   const msg=$('msg'),btn=$('btn');
   msg.textContent='';
   if(!usuario)return;
-  if(URL_FLUXO.startsWith('COLE_AQUI')){msg.textContent='Configure a URL do fluxo no código (URL_FLUXO).';return;}
+  if(URL_FLUXO.startsWith('https://defaultb61d49822acd47e681e86b2c66e20b.13.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/b299d152bc6b4bc2a1865e21ab01b5fb/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5z2scHhFAcu_y4_t8jARTGu4cZNyH5dqPuiR_oV69XQ')){msg.textContent='Configure a URL do fluxo no código (URL_FLUXO).';return;}
   btn.disabled=true;btn.textContent='Verificando...';
   try{
     const r=await fetch(URL_FLUXO,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({usuario})});
